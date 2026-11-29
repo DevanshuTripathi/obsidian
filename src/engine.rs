@@ -5,7 +5,7 @@ use crate::renderer::texture::Texture;
 use sdl2::event::Event;
 use std::time::{Duration, Instant};
 
-/// Passed into `Game::init` and `Game::update` so the game can access engine systems
+// Passed into `Game::init` and `Game::update` so the game can access engine systems
 pub struct Context {
     pub input: Input,
     pub camera: Camera2D,
@@ -27,12 +27,14 @@ pub trait Game {
     fn init(ctx: &mut Context) -> Self;
     fn update(&mut self, ctx: &mut Context, dt: f32);
     fn render(&mut self, renderer: &mut Renderer2D);
+    fn fixed_update(&mut self, _ctx: &mut Context, _fixed_dt: f32) {}
 }
 
 pub struct Engine {
     title: String,
     width: u32,
     height: u32,
+    fixed_dt: f32,
 }
 
 impl Engine {
@@ -41,7 +43,13 @@ impl Engine {
             title: title.to_string(),
             width,
             height,
+            fixed_dt: 1.0 / 60.0,
         }
+    }
+
+    pub fn with_physics_hz(mut self, hz: u32) -> Self {
+        self.fixed_dt = 1.0 / hz as f32;
+        self
     }
 
     pub fn run<G: Game>(self) {
@@ -78,12 +86,14 @@ impl Engine {
         let mut event_pump = sdl_context.event_pump().unwrap();
         let mut last_frame = Instant::now();
 
+        let mut accumulator: f32 = 0.0;
+
         while ctx.is_running {
             let now = Instant::now();
             let dt = (now - last_frame).as_secs_f32();
             last_frame = now;
 
-            // 1. Poll OS/Input events
+            // Poll OS/Input events
             ctx.input.begin_frame();
             for event in event_pump.poll_iter() {
                 match event {
@@ -94,17 +104,24 @@ impl Engine {
                         ..
                     } => ctx.input.on_key_down(key, repeat),
                     Event::KeyUp {
-                        keycode: Some(key),
-                        ..
+                        keycode: Some(key), ..
                     } => ctx.input.on_key_up(key),
                     _ => {}
                 }
             }
 
-            // 2. Update game logic
+            // Fixed update for physics
+            accumulator += dt.min(0.25);
+
+            while accumulator >= self.fixed_dt {
+                game.fixed_update(&mut ctx, self.fixed_dt);
+                accumulator -= self.fixed_dt;
+            }
+
+            // Update game logic
             game.update(&mut ctx, dt);
 
-            // 3. Render frame
+            // Render frame
             renderer.begin_frame(&ctx.camera);
             game.render(&mut renderer);
 
