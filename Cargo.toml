@@ -1,0 +1,13 @@
+[package]
+name = "obsidian"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gl = "0.14.0"
+glam = "0.34.3"
+image = "0.25.10"
+
+[dependencies.sdl2]
+version = "0.39.0"
+features = ["bundled", "static-link"]
