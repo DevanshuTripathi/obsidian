@@ -55,10 +55,13 @@ impl Game for SandboxGame {
 
         // Player movement in `update`
         if ctx.input.is_key_down(Keycode::D) {
-            self.entities[0].inc_velocity_x(1.0 * 50.0);
+            self.entities[0].inc_velocity_x(50.0);
         }
         if ctx.input.is_key_down(Keycode::A) {
-            self.entities[0].inc_velocity_x(-1.0 * 50.0);
+            self.entities[0].inc_velocity_x(-50.0);
+        }
+        if ctx.input.is_key_down(Keycode::S) {
+            self.entities[0].inc_velocity_y(-50.0);
         }
 
         if ctx.input.is_key_just_pressed(Keycode::Space) {
