@@ -1,6 +1,13 @@
 use glam::Vec2;
 
-use crate::{physics::RigidBody, renderer::{camera::Transform, renderer2d::{Color, Renderer2D}, texture::Texture}};
+use crate::{
+    physics::{Collider, ColliderShape, RigidBody},
+    renderer::{
+        camera::Transform,
+        renderer2d::{Color, Renderer2D},
+        texture::Texture,
+    },
+};
 
 pub struct Sprite {
     tex: Texture,
@@ -10,11 +17,7 @@ pub struct Sprite {
 
 impl Sprite {
     pub fn new(tex: Texture, size: Vec2, tint: Color) -> Self {
-        Self {
-            tex,
-            size,
-            tint,
-        }
+        Self { tex, size, tint }
     }
 }
 
@@ -25,10 +28,7 @@ pub struct Rect {
 
 impl Rect {
     pub fn new(size: Vec2, color: Color) -> Self {
-        Self {
-            size,
-            color,
-        }
+        Self { size, color }
     }
 }
 
@@ -39,10 +39,7 @@ pub struct Circle {
 
 impl Circle {
     pub fn new(radius: f32, color: Color) -> Self {
-        Self {
-            radius,
-            color,
-        }
+        Self { radius, color }
     }
 }
 
@@ -50,13 +47,14 @@ pub enum Visual {
     Sprite(Sprite),
     Rect(Rect),
     Circle(Circle),
-    None
+    None,
 }
 
 pub struct Entity {
     pub transform: Transform,
     visual: Visual,
     pub body: Option<RigidBody>,
+    pub collider: Option<Collider>,
 }
 
 impl Entity {
@@ -66,6 +64,7 @@ impl Entity {
             transform: transform,
             visual: Visual::None,
             body: None,
+            collider: None,
         }
     }
 
@@ -84,12 +83,100 @@ impl Entity {
         self
     }
 
-    pub fn with_rigidbody(mut self, gravity_scale: f32) -> Self {
-        self.body = Some(RigidBody::new(gravity_scale));
+    // No Longer used
+    pub fn with_rigidbody(mut self, gravity_scale: f32, elasticity: f32, is_static: bool) -> Self {
+        self.body = Some(RigidBody::new(gravity_scale, elasticity, is_static));
+        self
+    }
+
+    // Creates Rigid body which can move
+    pub fn with_dynamic_body(mut self, elasticity: f32) -> Self {
+        self.body = Some(RigidBody::new(1.0, elasticity, false));
+        self
+    }
+
+    // Creates immovable rigid body
+    pub fn with_static_body(mut self, elasticity: f32) -> Self {
+        self.body = Some(RigidBody::new(0.0, elasticity, true));
+        self
+    }
+
+    // enables collisions
+    pub fn with_default_collider(mut self, is_trigger: bool) -> Self {
+        let shape = match &self.visual {
+            Visual::Sprite(s) => Some(ColliderShape::Box {
+                half_extents: s.size * 0.5,
+            }),
+            Visual::Rect(r) => Some(ColliderShape::Box {
+                half_extents: r.size * 0.5,
+            }),
+            Visual::Circle(c) => Some(ColliderShape::Circle { radius: c.radius }),
+            Visual::None => None,
+        };
+
+        if let Some(shape) = shape {
+            self.collider = Some(Collider::new(Vec2::ZERO, shape, is_trigger))
+        }
+        self
+    }
+
+    pub fn with_box_collider(mut self, size: Vec2, offset: Vec2, is_trigger: bool) -> Self {
+        self.collider = Some(Collider::new(
+            offset,
+            ColliderShape::Box {
+                half_extents: size * 0.5,
+            },
+            is_trigger,
+        ));
+        self
+    }
+
+    pub fn with_circle_collider(mut self, radius: f32, offset: Vec2, is_trigger: bool) -> Self {
+        self.collider = Some(Collider::new(
+            offset,
+            ColliderShape::Circle { radius },
+            is_trigger,
+        ));
         self
     }
 
     // Applicable methods
+
+    pub fn set_velocity(&mut self, velocity: Vec2) {
+        if let Some(body) = &mut self.body {
+            body.velocity = velocity;
+        }
+    }
+
+    pub fn set_velocity_x(&mut self, velocity_x: f32) {
+        if let Some(body) = &mut self.body {
+            body.velocity.x = velocity_x;
+        }
+    }
+
+    pub fn inc_velocity_x(&mut self, velocity_x: f32) {
+        if let Some(body) = &mut self.body {
+            body.velocity.x += velocity_x;
+        }
+    }
+
+    pub fn set_velocity_y(&mut self, velocity_y: f32) {
+        if let Some(body) = &mut self.body {
+            body.velocity.y = velocity_y;
+        }
+    }
+
+    pub fn inc_velocity_y(&mut self, velocity_y: f32) {
+        if let Some(body) = &mut self.body {
+            body.velocity.y += velocity_y;
+        }
+    }
+
+    pub fn apply_impluse(&mut self, impulse: Vec2) {
+        if let Some(body) = &mut self.body {
+            body.velocity += impulse;
+        }
+    }
 
     pub fn fixed_update(&mut self, gravity: Vec2, dt: f32) {
         if let Some(body) = &mut self.body {
@@ -99,11 +186,67 @@ impl Entity {
 
     pub fn render(&self, renderer: &mut Renderer2D) {
         match &self.visual {
-            Visual::Sprite(sprite) => renderer.draw_sprite(&sprite.tex, &self.transform, sprite.size, sprite.tint),
-            Visual::Circle(circle) => renderer.draw_circle(self.transform.position, circle.radius, circle.color),
+            Visual::Sprite(sprite) => {
+                renderer.draw_sprite(&sprite.tex, &self.transform, sprite.size, sprite.tint)
+            }
+            Visual::Circle(circle) => {
+                renderer.draw_circle(self.transform.position, circle.radius, circle.color)
+            }
             Visual::Rect(rect) => renderer.draw_rect(&self.transform, rect.size, rect.color),
             Visual::None => (),
         }
     }
 
+    pub fn collides(&mut self, other: &mut Entity) -> bool {
+        let (Some(col_a), Some(col_b)) = (&self.collider, &other.collider) else {
+            return false;
+        };
+        let Some(collision) =
+            col_a.check_overlap(self.transform.position, other.transform.position, col_b)
+        else {
+            return false;
+        };
+
+        if col_a.is_trigger || col_b.is_trigger {
+            return true;
+        }
+
+        let (Some(body_a), Some(body_b)) = (&mut self.body, &mut other.body) else {
+            return true;
+        };
+
+        if body_a.is_static && body_b.is_static {
+            return true;
+        }
+
+        if body_b.is_static {
+            self.transform.position += collision.normal * collision.penetration;
+        } else if body_a.is_static {
+            other.transform.position -= collision.normal * collision.penetration;
+        } else {
+            self.transform.position += collision.normal * collision.penetration * 0.5;
+            other.transform.position -= collision.normal * collision.penetration * 0.5;
+        }
+
+        let relative_vel = body_a.velocity - body_b.velocity;
+        let vel_along_normal = relative_vel.dot(collision.normal);
+
+        if vel_along_normal > 0.0 {
+            return true;
+        }
+
+        let e = body_a.elasticity.max(body_b.elasticity);
+
+        if body_b.is_static {
+            body_a.velocity -= (1.0 + e) * vel_along_normal * collision.normal;
+        } else if body_a.is_static {
+            body_b.velocity += (1.0 + e) * vel_along_normal * collision.normal;
+        } else {
+            let impulse = (1.0 + e) * vel_along_normal * 0.5 * collision.normal;
+            body_a.velocity -= impulse;
+            body_b.velocity += impulse;
+        }
+
+        true
+    }
 }
