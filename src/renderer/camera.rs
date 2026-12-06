@@ -1,6 +1,7 @@
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 // Represents position, rotation and scale of 2d objects
+#[derive(Debug)]
 pub struct Transform {
     pub position: Vec2,
     pub rotation: f32,

@@ -2,12 +2,14 @@ use glam::Vec2;
 
 use crate::{entity::Entity, renderer::camera::Transform};
 
+// Rigid Body struct
+#[derive(Debug)]
 pub struct RigidBody {
-    pub velocity: Vec2,
-    pub acceleration: Vec2,
-    pub gravity_scale: f32,
-    pub elasticity: f32,
-    pub is_static: bool,
+    pub velocity: Vec2,     // Velocity vector in 2D
+    pub acceleration: Vec2, // Acceleration vector in 2D
+    pub gravity_scale: f32, // Gravity Scale (How well does the gravity affect this body)
+    pub elasticity: f32,    // Elasticity of the body for collisions
+    pub is_static: bool,    // Static Bodies Cannot move
 }
 
 impl RigidBody {
@@ -21,6 +23,7 @@ impl RigidBody {
         }
     }
 
+    // Step function for updating velocity and position depending on gravity, acceleration
     pub fn step(&mut self, transform: &mut Transform, gravity: Vec2, dt: f32) {
         if self.is_static {
             return;
@@ -31,14 +34,23 @@ impl RigidBody {
     }
 }
 
+#[derive(Debug)]
 pub enum ColliderShape {
     Box { half_extents: Vec2 },
     Circle { radius: f32 },
 }
 
+// Collision struct
+pub struct Collision {
+    pub normal: Vec2, // Normal to the surface of collision
+    pub penetration: f32, // How DEEP is an Entity INSIDE another Entity
+}
+
+
+#[derive(Debug)]
 pub struct Collider {
-    pub offset: Vec2,
-    pub shape: ColliderShape,
+    pub offset: Vec2,         // Offset from the visual entity
+    pub shape: ColliderShape, // Shape of the collider
     pub is_trigger: bool,
 }
 
@@ -51,6 +63,7 @@ impl Collider {
         }
     }
 
+    // Checks collision between two entities
     pub fn check_overlap(&self, pos_a: Vec2, pos_b: Vec2, other: &Collider) -> Option<Collision> {
         let center_a = pos_a + self.offset;
         let center_b = pos_b + other.offset;
@@ -118,11 +131,6 @@ impl Collider {
     }
 }
 
-pub struct Collision {
-    pub normal: Vec2,
-    pub penetration: f32,
-}
-
 // Finds the closest point on the box to the circle's center and checks distance
 fn box_circle_overlap(
     box_center: Vec2,
@@ -183,7 +191,7 @@ fn box_circle_overlap(
     }
 }
 
-pub fn step_entities(entities: &mut [Entity], gravity: Vec2, dt: f32) {
+pub fn step_entities(entities: &mut [&mut Entity], gravity: Vec2, dt: f32) {
     for ent in entities.iter_mut() {
         ent.fixed_update(gravity, dt);
     }

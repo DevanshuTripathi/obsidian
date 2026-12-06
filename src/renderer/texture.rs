@@ -1,5 +1,6 @@
 use gl::types::*;
 
+#[derive(Debug)]
 pub struct Texture {
     id: GLuint,
     pub width: u32,

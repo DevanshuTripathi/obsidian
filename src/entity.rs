@@ -9,6 +9,8 @@ use crate::{
     },
 };
 
+// Sprite struct for loading image textures
+#[derive(Debug)]
 pub struct Sprite {
     tex: Texture,
     size: Vec2,
@@ -21,6 +23,7 @@ impl Sprite {
     }
 }
 
+#[derive(Debug)]
 pub struct Rect {
     size: Vec2,
     color: Color,
@@ -32,6 +35,7 @@ impl Rect {
     }
 }
 
+#[derive(Debug)]
 pub struct Circle {
     radius: f32,
     color: Color,
@@ -43,6 +47,8 @@ impl Circle {
     }
 }
 
+// Visual Struct for configuring basic rectangle, basic circle or a sprite
+#[derive(Debug)]
 pub enum Visual {
     Sprite(Sprite),
     Rect(Rect),
@@ -50,23 +56,31 @@ pub enum Visual {
     None,
 }
 
+// Entity struct
+#[derive(Debug)]
 pub struct Entity {
-    pub transform: Transform,
-    visual: Visual,
-    pub body: Option<RigidBody>,
-    pub collider: Option<Collider>,
+    pub transform: Transform,       // Position of the entity
+    visual: Visual,                 // Visually a rectangle, circle, sprite
+    pub body: Option<RigidBody>,    // Rigid Body with actual physics(collisions, gravity)
+    pub collider: Option<Collider>, // Enables Collisions
+    pub tag: String,                // Tag for easy access for the API
 }
 
 impl Entity {
-    // Initialization methods
+    // ----- Init Method -----
     pub fn new(transform: Transform) -> Self {
         Self {
             transform: transform,
             visual: Visual::None,
             body: None,
             collider: None,
+            tag: String::new(),
         }
     }
+
+    // ----- Builder Methods -----
+
+    // ----- Visual builders -----
 
     pub fn with_sprite(mut self, tex: Texture, size: Vec2, tint: Color) -> Self {
         self.visual = Visual::Sprite(Sprite::new(tex, size, tint));
@@ -82,6 +96,8 @@ impl Entity {
         self.visual = Visual::Circle(Circle::new(radius, color));
         self
     }
+
+    // ----- Rigid Body Builders -----
 
     // No Longer used
     pub fn with_rigidbody(mut self, gravity_scale: f32, elasticity: f32, is_static: bool) -> Self {
@@ -100,6 +116,8 @@ impl Entity {
         self.body = Some(RigidBody::new(0.0, elasticity, true));
         self
     }
+
+    // ----- Collider Builders -----
 
     // enables collisions
     pub fn with_default_collider(mut self, is_trigger: bool) -> Self {
@@ -140,8 +158,20 @@ impl Entity {
         self
     }
 
-    // Applicable methods
+    // ----- Tag Builders -----
 
+    pub fn with_tag(mut self, tag: &str) -> Self {
+        self.tag = tag.to_string();
+        self
+    }
+
+    pub fn has_tag(&self, tag: &str) -> bool {
+        self.tag == tag
+    }
+
+    // ----- Applicable methods -----
+
+    // set velocity in a specific direction
     pub fn set_velocity(&mut self, velocity: Vec2) {
         if let Some(body) = &mut self.body {
             body.velocity = velocity;
@@ -172,18 +202,20 @@ impl Entity {
         }
     }
 
-    pub fn apply_impluse(&mut self, impulse: Vec2) {
+    pub fn apply_force(&mut self, force: Vec2) {
         if let Some(body) = &mut self.body {
-            body.velocity += impulse;
+            body.acceleration += force;
         }
     }
 
+    // Fixed update for physics calculations
     pub fn fixed_update(&mut self, gravity: Vec2, dt: f32) {
         if let Some(body) = &mut self.body {
             body.step(&mut self.transform, gravity, dt);
         }
     }
 
+    // Draw the Entity on the screen
     pub fn render(&self, renderer: &mut Renderer2D) {
         match &self.visual {
             Visual::Sprite(sprite) => {
@@ -197,6 +229,7 @@ impl Entity {
         }
     }
 
+    // Checks Collisions between two Entities
     pub fn collides(&mut self, other: &mut Entity) -> bool {
         let (Some(col_a), Some(col_b)) = (&self.collider, &other.collider) else {
             return false;
