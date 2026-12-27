@@ -11,3 +11,6 @@ image = "0.25.10"
 [dependencies.sdl2]
 version = "0.39.0"
 features = ["bundled", "static-link"]
+
+[profile.dev.package."*"]
+opt-level = 3

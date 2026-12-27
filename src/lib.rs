@@ -5,6 +5,8 @@ pub mod physics;
 pub mod renderer;
 pub mod scene;
 pub mod world;
+pub mod tilemap;
+pub mod animation;
 
 /// Convenient re-exports so users only need `use your_engine::prelude::*;`
 pub mod prelude {
@@ -17,6 +19,8 @@ pub mod prelude {
     pub use crate::renderer::texture::Texture;
     pub use crate::scene::{Scene, SceneCommand};
     pub use crate::world::{EntityId, World};
+    pub use crate::animation::{SpriteSheet, AnimationClip};
+    pub use crate::tilemap::TileMap;
     pub use glam::Vec2;
     pub use sdl2::keyboard::Keycode;
 }

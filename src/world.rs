@@ -120,6 +120,12 @@ impl World {
                 continue;
             };
             entity.fixed_update(gravity, dt);
+
+            let Some(body) = &mut entity.body
+            else {
+                continue;
+            };
+            body.is_grounded = false;
         }
 
         let mut collisions = Vec::new();
@@ -205,5 +211,13 @@ impl World {
             return Some((pair.1, pair.0));
         }
         None
+    }
+
+    pub fn update(&mut self, dt: f32) {
+        for slot in self.entities.iter_mut() {
+            if let Some(entity) = &mut slot.entity {
+                entity.update(dt);
+            }
+        }
     }
 }

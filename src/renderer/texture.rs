@@ -1,8 +1,21 @@
+use std::rc::Rc;
+
 use gl::types::*;
 
 #[derive(Debug)]
+struct TextureHandle(GLuint);
+
+impl Drop for TextureHandle {
+    fn drop(&mut self) {
+        unsafe {
+            gl::DeleteTextures(1, &self.0);
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct Texture {
-    id: GLuint,
+    handle: Rc<TextureHandle>,
     pub width: u32,
     pub height: u32,
 }
@@ -57,7 +70,7 @@ impl Texture {
             );
         }
 
-        Ok(Self {id, width, height})
+        Ok(Self {handle: Rc::new(TextureHandle(id)), width, height})
     }
 
     // Creates a 1x1 solid white texture so untextured shapes still work with the same shader
@@ -82,7 +95,7 @@ impl Texture {
             );
         }
         Self {
-            id,
+            handle: Rc::new(TextureHandle(id)),
             width: 1,
             height: 1,
         }
@@ -91,15 +104,7 @@ impl Texture {
     pub fn bind(&self, slot: u32) {
         unsafe {
             gl::ActiveTexture(gl::TEXTURE0 + slot);
-            gl::BindTexture(gl::TEXTURE_2D, self.id);
-        }
-    }
-}
-
-impl Drop for Texture {
-    fn drop(&mut self) {
-        unsafe {
-            gl::DeleteTextures(1, &self.id);
+            gl::BindTexture(gl::TEXTURE_2D, self.handle.0);
         }
     }
 }

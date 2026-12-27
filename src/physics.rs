@@ -10,6 +10,7 @@ pub struct RigidBody {
     pub gravity_scale: f32, // Gravity Scale (How well does the gravity affect this body)
     pub elasticity: f32,    // Elasticity of the body for collisions
     pub is_static: bool,    // Static Bodies Cannot move
+    pub is_grounded: bool,  // Check if body is on the ground
 }
 
 impl RigidBody {
@@ -20,6 +21,7 @@ impl RigidBody {
             gravity_scale: gravity_scale,
             elasticity: elasticity,
             is_static: is_static,
+            is_grounded: false,
         }
     }
 
@@ -42,10 +44,9 @@ pub enum ColliderShape {
 
 // Collision struct
 pub struct Collision {
-    pub normal: Vec2, // Normal to the surface of collision
+    pub normal: Vec2,     // Normal to the surface of collision
     pub penetration: f32, // How DEEP is an Entity INSIDE another Entity
 }
-
 
 #[derive(Debug)]
 pub struct Collider {

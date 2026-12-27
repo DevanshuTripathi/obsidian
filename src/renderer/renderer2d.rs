@@ -12,9 +12,11 @@ const VERT_SHADER: &str = r#"#version 330 core
 
     uniform mat4 u_view_proj;
     uniform mat4 u_model;
+    uniform vec2 u_uv_offset;
+    uniform vec2 u_uv_scale;
 
     void main() {
-        v_tex_coord = tex_coord;
+        v_tex_coord = tex_coord * u_uv_scale + u_uv_offset;
         gl_Position = u_view_proj * u_model * vec4(pos, 1.0);
     }
 "#;
@@ -70,6 +72,11 @@ impl Renderer2D {
         let unit_circle = Mesh::circle(0.0, 0.0, 1.0, 32);
         let white_tex = Texture::white_pixel();
 
+        unsafe {
+            gl::Enable(gl::BLEND);
+            gl::BlendFunc(gl::SRC_ALPHA, gl::ONE_MINUS_SRC_ALPHA);
+        }
+
         Ok(Self {
             shader,
             unit_quad,
@@ -105,6 +112,34 @@ impl Renderer2D {
         let model = transform.matrix() * Mat4::from_scale(Vec3::new(size.x, size.y, 1.0));
         self.shader.set_mat4("u_model", &model);
         self.shader.set_vec4("u_color", tint.r, tint.g, tint.b, tint.a);
+        self.shader.set_vec2("u_uv_offset", 0.0, 0.0);
+        self.shader.set_vec2("u_uv_scale", 1.0, 1.0);
+        self.unit_quad.draw();
+    }
+
+    pub fn draw_sprite_region(
+        &self,
+        texture: &Texture,
+        transform: &Transform,
+        size: Vec2,
+        tint: Color,
+        uv_rect: (Vec2, Vec2),
+        flip_x: bool,
+    ) {
+        texture.bind(0);
+        // Combine entity transform with sprite pixel dimensions
+        let model = transform.matrix() * Mat4::from_scale(Vec3::new(size.x, size.y, 1.0));
+        self.shader.set_mat4("u_model", &model);
+        self.shader.set_vec4("u_color", tint.r, tint.g, tint.b, tint.a);
+
+        let (offset_x, scale_x) = if flip_x {
+            (uv_rect.0.x + uv_rect.1.x, -uv_rect.1.x)
+        } else {
+            (uv_rect.0.x, uv_rect.1.x)
+        };
+
+        self.shader.set_vec2("u_uv_offset", offset_x, uv_rect.0.y);
+        self.shader.set_vec2("u_uv_scale", scale_x, uv_rect.1.y);
         self.unit_quad.draw();
     }
 

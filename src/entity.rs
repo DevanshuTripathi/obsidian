@@ -1,6 +1,7 @@
 use glam::Vec2;
 
 use crate::{
+    animation::{AnimationClip, Animator, SpriteSheet},
     physics::{Collider, ColliderShape, RigidBody},
     renderer::{
         camera::Transform,
@@ -20,6 +21,25 @@ pub struct Sprite {
 impl Sprite {
     pub fn new(tex: Texture, size: Vec2, tint: Color) -> Self {
         Self { tex, size, tint }
+    }
+}
+
+#[derive(Debug)]
+pub struct AnimatedSprite {
+    pub sheet: SpriteSheet,
+    pub animator: Animator,
+    pub size: Vec2,
+    pub tint: Color,
+}
+
+impl AnimatedSprite {
+    pub fn new(sheet: SpriteSheet, animator: Animator, size: Vec2, tint: Color) -> Self {
+        Self {
+            sheet,
+            animator,
+            size,
+            tint,
+        }
     }
 }
 
@@ -51,6 +71,7 @@ impl Circle {
 #[derive(Debug)]
 pub enum Visual {
     Sprite(Sprite),
+    AnimatedSprite(AnimatedSprite),
     Rect(Rect),
     Circle(Circle),
     None,
@@ -84,6 +105,22 @@ impl Entity {
 
     pub fn with_sprite(mut self, tex: Texture, size: Vec2, tint: Color) -> Self {
         self.visual = Visual::Sprite(Sprite::new(tex, size, tint));
+        self
+    }
+
+    pub fn with_animated_sprite(mut self, sheet: SpriteSheet, size: Vec2, tint: Color) -> Self {
+        self.visual =
+            Visual::AnimatedSprite(AnimatedSprite::new(sheet, Animator::new(), size, tint));
+        self
+    }
+
+    pub fn with_animation(mut self, name: &str, clip: AnimationClip) -> Self {
+        match &mut self.visual {
+            Visual::AnimatedSprite(a) => {
+                a.animator.add_clip(name, clip);
+            }
+            _ => panic!("Visual of the Entity is not an AnimatedSprite"),
+        }
         self
     }
 
@@ -124,6 +161,9 @@ impl Entity {
         let shape = match &self.visual {
             Visual::Sprite(s) => Some(ColliderShape::Box {
                 half_extents: s.size * 0.5,
+            }),
+            Visual::AnimatedSprite(a) => Some(ColliderShape::Box {
+                half_extents: a.size * 0.5,
             }),
             Visual::Rect(r) => Some(ColliderShape::Box {
                 half_extents: r.size * 0.5,
@@ -208,6 +248,16 @@ impl Entity {
         }
     }
 
+    // Move the entity
+
+    pub fn move_x_by(&mut self, x_shift: f32) {
+        self.transform.position.x += x_shift;
+    }
+
+    pub fn move_y_by(&mut self, y_shift: f32) {
+        self.transform.position.y += y_shift;
+    }
+
     // Fixed update for physics calculations
     pub fn fixed_update(&mut self, gravity: Vec2, dt: f32) {
         if let Some(body) = &mut self.body {
@@ -220,6 +270,17 @@ impl Entity {
         match &self.visual {
             Visual::Sprite(sprite) => {
                 renderer.draw_sprite(&sprite.tex, &self.transform, sprite.size, sprite.tint)
+            }
+            Visual::AnimatedSprite(animated_sprite) => {
+                let frame = animated_sprite.animator.current_frame();
+                renderer.draw_sprite_region(
+                    &animated_sprite.sheet.texture,
+                    &self.transform,
+                    animated_sprite.size,
+                    animated_sprite.tint,
+                    animated_sprite.sheet.uv_rect(frame),
+                    animated_sprite.animator.flip_x,
+                );
             }
             Visual::Circle(circle) => {
                 renderer.draw_circle(self.transform.position, circle.radius, circle.color)
@@ -254,11 +315,22 @@ impl Entity {
 
         if body_b.is_static {
             self.transform.position += collision.normal * collision.penetration;
+            if collision.normal.y > 0.5 {
+                body_a.is_grounded = true;
+            }
         } else if body_a.is_static {
             other.transform.position -= collision.normal * collision.penetration;
+            if collision.normal.y < -0.5 {
+                body_b.is_grounded = true;
+            }
         } else {
             self.transform.position += collision.normal * collision.penetration * 0.5;
             other.transform.position -= collision.normal * collision.penetration * 0.5;
+            if collision.normal.y > 0.5 {
+                body_a.is_grounded = true;
+            } else if collision.normal.y < -0.5 {
+                body_b.is_grounded = true;
+            }
         }
 
         let relative_vel = body_a.velocity - body_b.velocity;
@@ -281,5 +353,31 @@ impl Entity {
         }
 
         true
+    }
+
+    // ----- Animation methods -----
+
+    pub fn play_animation(&mut self, name: &str) {
+        match &mut self.visual {
+            Visual::AnimatedSprite(a) => {
+                a.animator.play(name);
+            }
+            _ => panic!("Visual of the Entity is not an AnimatedSprite"),
+        }
+    }
+
+    pub fn set_flip_x(&mut self, flip: bool) {
+        match &mut self.visual {
+            Visual::AnimatedSprite(a) => {
+                a.animator.flip_x = flip;
+            }
+            _ => panic!("Visual of the Entity is not an AnimatedSprite"),
+        }
+    }
+
+    pub fn update(&mut self, dt: f32) {
+        if let Visual::AnimatedSprite(a) = &mut self.visual {
+            a.animator.update(dt);
+        }
     }
 }

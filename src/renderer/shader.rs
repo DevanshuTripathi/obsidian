@@ -42,6 +42,14 @@ impl Shader {
         }
     }
 
+    pub fn set_vec2(&self, name: &str, x: f32, y:f32) {
+        let c_name = CString::new(name).unwrap();
+        unsafe {
+            let loc = gl::GetUniformLocation(self.id, c_name.as_ptr());
+            gl::Uniform2f(loc, x, y);
+        }
+    }
+
     pub fn set_mat4(&self, name: &str, mat: &Mat4) {
         let c_name = CString::new(name).unwrap();
         unsafe {
