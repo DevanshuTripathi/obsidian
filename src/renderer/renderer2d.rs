@@ -62,6 +62,8 @@ pub struct Renderer2D {
     unit_quad: Mesh,
     unit_circle: Mesh,
     white_tex: Texture,
+    view_proj: Mat4,
+    camera_pos: Vec2,
 }
 
 impl Renderer2D {
@@ -71,6 +73,8 @@ impl Renderer2D {
         let unit_quad = Mesh::quad(0.0, 0.0, 1.0, 1.0);
         let unit_circle = Mesh::circle(0.0, 0.0, 1.0, 32);
         let white_tex = Texture::white_pixel();
+        let view_proj = Mat4::IDENTITY;
+        let camera_pos = Vec2::ZERO;
 
         unsafe {
             gl::Enable(gl::BLEND);
@@ -82,6 +86,8 @@ impl Renderer2D {
             unit_quad,
             unit_circle,
             white_tex,
+            view_proj,
+            camera_pos,
         })
     }
 
@@ -93,7 +99,9 @@ impl Renderer2D {
     }
 
     /// Called once per frame by the Engine before `Game::render`
-    pub(crate) fn begin_frame(&self, camera: &Camera2D) {
+    pub(crate) fn begin_frame(&mut self, camera: &Camera2D) {
+        self.view_proj = camera.view_projection();
+        self.camera_pos = camera.position;
         self.shader.bind();
         self.shader.set_mat4("u_view_proj", &camera.view_projection());
         self.shader.set_int("u_texture", 0);
@@ -159,5 +167,38 @@ impl Renderer2D {
         self.shader.set_mat4("u_model", &model);
         self.shader.set_vec4("u_color", color.r, color.g, color.b, color.a);
         self.unit_circle.draw();
+    }
+
+    pub fn draw_background(&self, texture: &Texture, tint: Color) {
+        self.draw_parallax_background(texture, tint, Vec2::ZERO, Vec2::ONE);
+    }
+
+    pub fn draw_parallax_background(
+        &self, 
+        texture: &Texture,
+        tint: Color,
+        parallax: Vec2,
+        repeat: Vec2
+    ) {
+        texture.bind(0);
+
+        let model = Mat4::from_scale(Vec3::new(2.0, 2.0, 1.0));
+
+        self.shader.set_mat4("u_view_proj", &Mat4::IDENTITY);
+        self.shader.set_mat4("u_model", &model);
+        self.shader.set_vec4("u_color", tint.r, tint.g, tint.b, tint.a);
+
+        // Divide by pixel dimensions so moving 1 world unit shifts UVs proportionally
+        let offset = Vec2::new(
+            (self.camera_pos.x * parallax.x) / texture.width as f32,
+            (self.camera_pos.y * parallax.y) / texture.height as f32,
+        );
+        self.shader.set_vec2("u_uv_offset", offset.x, offset.y);
+        self.shader.set_vec2("u_uv_scale", repeat.x, repeat.y);
+
+        self.unit_quad.draw();
+
+        // Restore camera view-projection so world entities draw normally afterward
+        self.shader.set_mat4("u_view_proj", &self.view_proj);
     }
 }

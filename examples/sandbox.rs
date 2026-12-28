@@ -10,7 +10,7 @@ impl SandboxGame {
         let _car = world.spawn(
             Entity::new(Transform::new(0.0, 0.0))
                 .with_sprite(
-                    ctx.load_texture("assets/car-nobg.png").unwrap(),
+                    ctx.load_texture("assets/car-nobg-close.png").unwrap(),
                     Vec2::new(200.0, 200.0),
                     Color::WHITE,
                 )

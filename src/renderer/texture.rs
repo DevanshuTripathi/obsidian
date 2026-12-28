@@ -107,4 +107,26 @@ impl Texture {
             gl::BindTexture(gl::TEXTURE_2D, self.handle.0);
         }
     }
+
+    pub fn with_repeat(self, repeat_x: bool, repeat_y: bool) -> Self {
+        let wrap_s = if repeat_x {
+            gl::REPEAT
+        } else {
+            gl::CLAMP_TO_EDGE
+        };
+
+        let wrap_t = if repeat_y {
+            gl::REPEAT
+        } else {
+            gl::CLAMP_TO_EDGE
+        };
+
+        unsafe {
+            gl::BindTexture(gl::TEXTURE_2D, self.handle.0);
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, wrap_s as i32);
+            gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, wrap_t as i32);
+        }
+
+        self
+    }
 }
