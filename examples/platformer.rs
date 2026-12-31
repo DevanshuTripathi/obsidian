@@ -126,5 +126,5 @@ impl Scene for Platformer {
 }
 
 fn main() {
-    Engine::new("Platformer", 960, 640).run_scene(|ctx| Box::new(Platformer::new(ctx)));
+    Engine::new("Platformer", 1920, 1080).run_scene(|ctx| Box::new(Platformer::new(ctx)));
 }
