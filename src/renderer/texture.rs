@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use gl::types::*;
+use glam::Vec2;
 
 #[derive(Debug)]
 struct TextureHandle(GLuint);
@@ -128,5 +129,30 @@ impl Texture {
         }
 
         self
+    }
+}
+
+
+#[derive(Debug, Clone, Copy)]
+pub struct TextureRegion {
+    pub x: f32, 
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl TextureRegion {
+    pub fn uv_rect(
+        &self, 
+        texture_width: u32,
+        texture_height: u32,
+    ) -> (Vec2, Vec2) {
+        let scale_x = self.width as f32 / texture_width as f32;
+        let scale_y = self.height as f32 / texture_height as f32;
+
+        let offset_x = self.x as f32 / texture_width as f32;
+        let offset_y = 1.0 - (self.y as f32 / texture_height as f32) - scale_y;
+
+        (Vec2::new(offset_x, offset_y), Vec2::new(scale_x, scale_y))
     }
 }

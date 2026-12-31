@@ -6,7 +6,7 @@ use crate::{
     renderer::{
         camera::Transform,
         renderer2d::{Color, Renderer2D},
-        texture::Texture,
+        texture::{Texture, TextureRegion},
     },
 };
 
@@ -16,11 +16,22 @@ pub struct Sprite {
     tex: Texture,
     size: Vec2,
     tint: Color,
+    region: Option<TextureRegion>,
 }
 
 impl Sprite {
     pub fn new(tex: Texture, size: Vec2, tint: Color) -> Self {
-        Self { tex, size, tint }
+        Self {
+            tex,
+            size,
+            tint,
+            region: None,
+        }
+    }
+
+    pub fn with_region(mut self, region: TextureRegion) -> Self {
+        self.region = Some(region);
+        self
     }
 }
 
@@ -105,6 +116,17 @@ impl Entity {
 
     pub fn with_sprite(mut self, tex: Texture, size: Vec2, tint: Color) -> Self {
         self.visual = Visual::Sprite(Sprite::new(tex, size, tint));
+        self
+    }
+
+    pub fn with_sprite_region(
+        mut self,
+        tex: Texture,
+        size: Vec2,
+        tint: Color,
+        region: TextureRegion,
+    ) -> Self {
+        self.visual = Visual::Sprite(Sprite::new(tex, size, tint).with_region(region));
         self
     }
 
@@ -269,7 +291,20 @@ impl Entity {
     pub fn render(&self, renderer: &mut Renderer2D) {
         match &self.visual {
             Visual::Sprite(sprite) => {
-                renderer.draw_sprite(&sprite.tex, &self.transform, sprite.size, sprite.tint)
+                if let Some(region) = sprite.region {
+                    let uv_rect = region.uv_rect(sprite.tex.width, sprite.tex.height);
+
+                    renderer.draw_sprite_region(
+                        &sprite.tex,
+                        &self.transform,
+                        sprite.size,
+                        sprite.tint,
+                        uv_rect,
+                        false,
+                    );
+                } else {
+                    renderer.draw_sprite(&sprite.tex, &self.transform, sprite.size, sprite.tint)
+                };
             }
             Visual::AnimatedSprite(animated_sprite) => {
                 let frame = animated_sprite.animator.current_frame();
