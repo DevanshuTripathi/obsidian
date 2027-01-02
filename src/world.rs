@@ -204,10 +204,14 @@ impl World {
         tag_a: &str,
         tag_b: &str,
     ) -> Option<(EntityId, EntityId)> {
-        if self[pair.0].has_tag(tag_a) && self[pair.1].has_tag(tag_b) {
+
+        let a = self.get(pair.0)?;
+        let b = self.get(pair.1)?;
+
+        if a.has_tag(tag_a) && b.has_tag(tag_b) {
             return Some((pair.0, pair.1));
         }
-        if self[pair.1].has_tag(tag_a) && self[pair.0].has_tag(tag_b) {
+        if b.has_tag(tag_a) && a.has_tag(tag_b) {
             return Some((pair.1, pair.0));
         }
         None
