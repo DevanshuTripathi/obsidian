@@ -415,4 +415,27 @@ impl Entity {
             a.animator.update(dt);
         }
     }
+
+    pub fn is_animation_finished(&self) -> bool {
+        if let Visual::AnimatedSprite(a) = &self.visual {
+            return a.animator.is_finished();
+        }
+        false
+    }
+
+    pub fn current_animation(&self) -> Option<&str> {
+        if let Visual::AnimatedSprite(a) = &self.visual {
+            return Some(a.animator.current.as_str());
+        }
+        None
+    }
+
+    pub fn restart_animation(&mut self, name: &str) {
+        match &mut self.visual {
+            Visual::AnimatedSprite(a) => {
+                a.animator.restart(name);
+            }
+            _ => panic!("Visual of the Entity is not an AnimatedSprite"),
+        }
+    }
 }

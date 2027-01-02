@@ -69,10 +69,11 @@ impl AnimationClip {
 #[derive(Debug)]
 pub struct Animator {
     clips: HashMap<String, AnimationClip>,
-    current: String,
+    pub current: String,
     cursor: usize,
     timer: f32,
     pub flip_x: bool,
+    finished: bool,
 }
 
 impl Animator {
@@ -83,6 +84,7 @@ impl Animator {
             cursor: 0,
             timer: 0.0,
             flip_x: false,
+            finished: false,
         }
     }
 
@@ -96,20 +98,29 @@ impl Animator {
     // Switches animations
     pub fn play(&mut self, name: &str) {
         // Checks if animation is already playing for the key (safe for calling multiple times [every frame])
-        if self.current == name || !self.clips.contains_key(name) {
+        if !self.clips.contains_key(name) || self.current == name {
+            return;
+        }
+
+        self.restart(name);
+    }
+
+    pub fn restart(&mut self, name: &str) {
+        if !self.clips.contains_key(name) {
             return;
         }
 
         self.current = name.to_string();
         self.cursor = 0;
         self.timer = 0.0;
+        self.finished = false;
     }
 
     pub fn update(&mut self, dt: f32) {
         let Some(clip) = self.clips.get(&self.current) else {
             return;
         };
-        if clip.frames.len() <= 1 || clip.frame_duration <= 0.0 {
+        if self.finished || clip.frame_duration <= 0.0 {
             return;
         }
 
@@ -120,6 +131,10 @@ impl Animator {
                 self.cursor += 1;
             } else if clip.looping {
                 self.cursor = 0;
+            } else {
+                self.finished = true;
+                self.timer = 0.0;
+                break;
             }
         }
     }
@@ -129,5 +144,9 @@ impl Animator {
             .get(&self.current)
             .map(|clip| clip.frames[self.cursor])
             .unwrap_or(0)
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.finished
     }
 }
